@@ -231,6 +231,90 @@ const SingleOrder = ({ order, onBack }) => {
         />
       </div>
 
+      {/* Status 4: Order Delivered & Proof of Delivery Banner */}
+      {(statusNum === 4 || Boolean(order.delivery_proof_image)) && (
+        <div
+          className={styles.noPrint}
+          style={{
+            background: '#f0fdf4',
+            border: '1.5px solid #22c55e',
+            borderRadius: 12,
+            padding: '16px 20px',
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: 16,
+            boxShadow: '0 2px 8px rgba(34, 197, 94, 0.1)',
+          }}
+        >
+          <div
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: '50%',
+              background: '#dcfce7',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+              color: '#16a34a',
+            }}
+          >
+            <BadgeCheck size={26} />
+          </div>
+          <div style={{ flex: 1 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+              <div style={{ fontSize: '16px', fontWeight: 800, color: '#166534', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span>Order Delivered Successfully</span>
+                <Tag color="green" style={{ fontWeight: 700, borderRadius: 6, margin: 0 }}>
+                  Status #4 (Completed)
+                </Tag>
+              </div>
+              {order.delivered_at && (
+                <span style={{ fontSize: '12.5px', color: '#15803d', fontWeight: 600 }}>
+                  Delivered: {new Date(order.delivered_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                </span>
+              )}
+            </div>
+
+            {order.delivery_proof_image ? (
+              <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+                <AntImage
+                  src={order.delivery_proof_image}
+                  alt="Proof of Delivery"
+                  width={110}
+                  height={110}
+                  style={{
+                    objectFit: 'cover',
+                    borderRadius: 10,
+                    border: '2px solid #86efac',
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
+                    cursor: 'pointer',
+                  }}
+                />
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: '14px', color: '#14532d', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span>📸 Proof of Delivery Photo</span>
+                    <Tag color="success" style={{ fontSize: '11px', fontWeight: 600 }}>Attached by Rider</Tag>
+                  </div>
+                  <div style={{ fontSize: '12.5px', color: '#166534', marginTop: 4 }}>
+                    Click photo to inspect full-screen high-resolution proof captured at customer doorstep.
+                  </div>
+                  {order.rider && (
+                    <div style={{ fontSize: '12px', color: '#15803d', marginTop: 4, fontWeight: 500 }}>
+                      Delivered By: {[order.rider.firstname, order.rider.lastname].filter(Boolean).join(' ') || 'Assigned Rider'}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div style={{ marginTop: 6, fontSize: '13px', color: '#166534' }}>
+                Order was marked as delivered by the assigned delivery partner.
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Status 7: Customer Did Not Receive Order Banner */}
       {isUndelivered && (
         <div
@@ -613,6 +697,31 @@ const SingleOrder = ({ order, onBack }) => {
                           <Phone size={13} style={{ marginRight: 4, color: '#9333ea' }} />
                           {[order.rider.prefix, order.rider.phonenumber || order.rider.phone].filter(Boolean).join(' ')}
                         </span>
+                      </div>
+                    )}
+
+                    {order.delivery_proof_image && (
+                      <div style={{ ...fieldRowStyle, marginTop: 12, paddingTop: 10, borderTop: '1px dashed #e2e8f0' }}>
+                        <span style={labelFixedStyle}>Delivery Proof:</span>
+                        <div style={{ flex: 1 }}>
+                          <AntImage
+                            src={order.delivery_proof_image}
+                            alt="Proof of Delivery"
+                            width={75}
+                            height={75}
+                            style={{
+                              objectFit: 'cover',
+                              borderRadius: 8,
+                              border: '1.5px solid #86efac',
+                              cursor: 'pointer'
+                            }}
+                          />
+                          {order.delivered_at && (
+                            <div style={{ fontSize: '11px', color: '#166534', marginTop: 3 }}>
+                              Delivered: {new Date(order.delivered_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     )}
                   </div>

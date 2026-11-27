@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Table, Alert, Space, Button, Tag, Badge, Tooltip, Avatar, Popover, Row, Col } from 'antd';
+import { Table, Alert, Space, Button, Tag, Badge, Tooltip, Avatar, Popover, Row, Col, Image } from 'antd';
 import {
   ShoppingCartOutlined,
   DollarOutlined,
@@ -97,6 +97,78 @@ const Orders = () => {
 
     return (
       <div className={styles.expandedOrderContainer}>
+        {/* Status 4: Order Delivered / Completed with Proof of Delivery Alert */}
+        {(Number(record.order_status) === 4 || Boolean(record.delivery_proof_image)) && (
+          <div style={{ marginBottom: 12 }}>
+            <Alert
+              type="success"
+              showIcon
+              icon={<CheckCircleOutlined style={{ fontSize: 18, color: '#16a34a' }} />}
+              message={
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                  <span style={{ fontWeight: 700, fontSize: '13.5px', color: '#166534' }}>
+                    Order Delivered Successfully
+                  </span>
+                  <Tag color="green" style={{ margin: 0, fontWeight: 700 }}>
+                    Status #4 (Completed)
+                  </Tag>
+                </div>
+              }
+              description={
+                <div style={{ marginTop: 6 }}>
+                  {record.delivery_proof_image ? (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+                      <Image
+                        src={record.delivery_proof_image}
+                        alt="Proof of Delivery"
+                        width={84}
+                        height={84}
+                        style={{
+                          objectFit: 'cover',
+                          borderRadius: 8,
+                          border: '2px solid #86efac',
+                          boxShadow: '0 2px 8px rgba(22, 101, 52, 0.15)',
+                          cursor: 'pointer'
+                        }}
+                      />
+                      <div>
+                        <div style={{ fontWeight: 700, color: '#166534', fontSize: '13px', display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span>📸 Proof of Delivery Photo</span>
+                          <Tag color="success" style={{ fontSize: '10.5px', padding: '0 6px', margin: 0 }}>
+                            Uploaded by Rider
+                          </Tag>
+                        </div>
+                        <div style={{ fontSize: '12px', color: '#15803d', marginTop: 2 }}>
+                          Click the image to zoom in, inspect, or download proof.
+                        </div>
+                        {record.delivered_at && (
+                          <div style={{ fontSize: '11.5px', color: '#166534', marginTop: 4, fontWeight: 600 }}>
+                            Delivered At: {new Date(record.delivered_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: '12.5px', color: '#166534' }}>
+                      Order marked as delivered.
+                      {record.delivered_at && (
+                        <span style={{ fontWeight: 600, marginLeft: 6 }}>
+                          Time: {new Date(record.delivered_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              }
+              style={{
+                border: '1.5px solid #86efac',
+                backgroundColor: '#f0fdf4',
+                borderRadius: 8
+              }}
+            />
+          </div>
+        )}
+
         {/* Status 7: Customer Did Not Receive Order Alert */}
         {Number(record.order_status) === 7 && (
           <div style={{ marginBottom: 12 }}>
@@ -602,6 +674,59 @@ const Orders = () => {
                     </span>
                   </div>
                 </Tooltip>
+              </div>
+            )}
+
+            {/* Status 4: Order Delivered / Completed Proof of Delivery Image Preview */}
+            {(statusNum === 4 || Boolean(record?.delivery_proof_image)) && (
+              <div style={{ marginTop: 4 }}>
+                {record?.delivery_proof_image ? (
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      background: '#f0fdf4',
+                      border: '1px solid #86efac',
+                      borderRadius: 6,
+                      padding: '2px 6px',
+                      maxWidth: 190,
+                    }}
+                  >
+                    <Image
+                      src={record.delivery_proof_image}
+                      alt="Delivery Proof"
+                      width={28}
+                      height={28}
+                      style={{
+                        objectFit: 'cover',
+                        borderRadius: 4,
+                        border: '1px solid #86efac',
+                        cursor: 'pointer',
+                      }}
+                      preview={{
+                        mask: <EyeOutlined style={{ fontSize: 10 }} />,
+                      }}
+                    />
+                    <div style={{ overflow: 'hidden' }}>
+                      <div style={{ fontSize: '10.5px', fontWeight: 700, color: '#166534', lineHeight: 1.2 }}>
+                        📸 Delivery Proof
+                      </div>
+                      {record.delivered_at && (
+                        <div style={{ fontSize: '9.5px', color: '#15803d', whiteSpace: 'nowrap' }}>
+                          {new Date(record.delivered_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  statusNum === 4 && record?.delivered_at && (
+                    <div style={{ fontSize: '10px', color: '#15803d', marginTop: 2, fontWeight: 500 }}>
+                      Delivered: {new Date(record.delivered_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </div>
+                  )
+                )}
               </div>
             )}
           </div>
