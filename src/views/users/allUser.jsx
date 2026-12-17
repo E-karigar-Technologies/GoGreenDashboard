@@ -156,6 +156,7 @@ const UserList = () => {
       const params = {
         page,
         limit,
+        is_verified: 1,
       };
 
       if (debouncedSearch && debouncedSearch.trim()) {
@@ -191,7 +192,9 @@ const UserList = () => {
       const res = await fetchUsersList(params);
 
       if (res.success) {
-        const rawUsers = res.data || [];
+        const rawUsers = (res.data || []).filter(
+          (u) => u.is_verified === undefined || Number(u.is_verified) === 1
+        );
         // Only apply client-side date/id sorting if server sort (e.g. a-z) is NOT requested
         if (!sort) {
           rawUsers.sort((a, b) => {

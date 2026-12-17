@@ -929,6 +929,9 @@ export const fetchUsersList = async (payload = {}) => {
     if (payload.role_id !== undefined && payload.role_id !== null && payload.role_id !== "") {
       params.role_id = payload.role_id;
     }
+    if (payload.is_verified !== undefined && payload.is_verified !== null && payload.is_verified !== "") {
+      params.is_verified = payload.is_verified;
+    }
     if (payload.id !== undefined && payload.id !== null && payload.id !== "") {
       params.id = payload.id;
     } else if (payload.userId !== undefined && payload.userId !== null && payload.userId !== "") {
