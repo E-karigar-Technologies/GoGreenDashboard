@@ -379,6 +379,12 @@ export const getAllUnverifiedUsers = async (params = {}) => {
     if (params?.endDate) {
       requestConfig.params.endDate = params.endDate;
     }
+    if (params?.status !== undefined && params?.status !== null && params?.status !== "") {
+      requestConfig.params.status = params.status;
+    }
+    if (params?.is_verified !== undefined && params?.is_verified !== null && params?.is_verified !== "") {
+      requestConfig.params.is_verified = params.is_verified;
+    }
 
     const response = await axios.get(`/users/unverifiedUsers`, requestConfig);
     return {
@@ -955,6 +961,7 @@ export const fetchUsersList = async (payload = {}) => {
       success: response.data?.success !== undefined ? response.data.success : true,
       data: usersList,
       total: Number(totalCount) || 0,
+      unverifiedCount: Number(response.data?.unverified_count ?? 0),
       pagination: response.data?.pagination || {
         totalUsers: Number(totalCount) || 0,
         currentPage: Number(params.page) || 1,
@@ -1014,6 +1021,12 @@ export const getAllUserDetails = async (params = {}) => {
     }
     if (params?.endDate) {
       requestConfig.params.endDate = params.endDate;
+    }
+    if (params?.status !== undefined && params?.status !== null && params?.status !== "") {
+      requestConfig.params.status = params.status;
+    }
+    if (params?.is_verified !== undefined && params?.is_verified !== null && params?.is_verified !== "") {
+      requestConfig.params.is_verified = params.is_verified;
     }
 
     const response = await axios.get(`/users/user-details`, requestConfig);
@@ -1168,6 +1181,7 @@ export const getOrdersList = async (payload = {}) => {
       success: true,
       data: ordersData,
       total: Number(totalCount) || 0,
+      unverifiedCount: Number(response.data?.unverified_count ?? 0),
       raw: response.data,
     };
   } catch (error) {

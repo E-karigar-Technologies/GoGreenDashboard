@@ -69,8 +69,8 @@ const AllCustomers = () => {
   } = useCustomers();
 
   const totalCustomers = pagination.total || data.length;
-  const activeCustomers = data.filter(c => Number(c.is_verified ?? c.active) === 1).length;
-  const inactiveCustomers = data.filter(c => Number(c.is_verified ?? c.active) !== 1).length;
+  const pendingCustomers = data.filter(c => Number(c.is_verified ?? c.active) === 0).length;
+  const rejectedCustomers = data.filter(c => Number(c.is_verified ?? c.active) === 2).length;
 
   const getRowMenu = (record) => {
     const statusVal = record.is_verified !== undefined ? record.is_verified : record.active;
@@ -410,31 +410,31 @@ const AllCustomers = () => {
       <div className="page-stats-grid">
         <div className="page-stat-card">
           <div className="stat-meta">
-            <div className="stat-label">Total Customers</div>
+            <div className="stat-label">Total Unverified</div>
             <div className="stat-number">{totalCustomers}</div>
           </div>
-          <div className="stat-icon" style={{ background: "#e0f2fe", color: "#0284c7" }}>
+          <div className="stat-icon" style={{ background: "#fef3c7", color: "#d97706" }}>
             <UserOutlined />
           </div>
         </div>
 
         <div className="page-stat-card">
           <div className="stat-meta">
-            <div className="stat-label">Active Customers</div>
-            <div className="stat-number">{activeCustomers}</div>
+            <div className="stat-label">Pending Approval</div>
+            <div className="stat-number" style={{ color: "#d97706" }}>{pendingCustomers}</div>
           </div>
-          <div className="stat-icon" style={{ background: "#dcfce7", color: "#088b46" }}>
-            <CheckCircleOutlined />
+          <div className="stat-icon" style={{ background: "#ffedd5", color: "#ea580c" }}>
+            <ClockCircleOutlined />
           </div>
         </div>
 
         <div className="page-stat-card">
           <div className="stat-meta">
-            <div className="stat-label">Inactive / Pending</div>
-            <div className="stat-number">{inactiveCustomers}</div>
+            <div className="stat-label">Rejected</div>
+            <div className="stat-number" style={{ color: "#dc2626" }}>{rejectedCustomers}</div>
           </div>
-          <div className="stat-icon" style={{ background: "#fef3c7", color: "#d97706" }}>
-            <ClockCircleOutlined />
+          <div className="stat-icon" style={{ background: "#fef2f2", color: "#dc2626" }}>
+            <CloseCircleOutlined />
           </div>
         </div>
       </div>
@@ -511,8 +511,7 @@ const AllCustomers = () => {
               onChange={(v) => setStatusFilter(v)}
               style={{ width: 160, height: 40 }}
               options={[
-                { value: 1, label: "✅ Active" },
-                { value: 0, label: "⏸️ Inactive" },
+                { value: 0, label: "⏸️ Pending / Inactive" },
                 { value: 2, label: "❌ Rejected" },
               ]}
             />

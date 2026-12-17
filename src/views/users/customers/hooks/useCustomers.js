@@ -86,7 +86,7 @@ export default function useCustomers() {
     async (customParams, force = false) => {
       let params = customParams;
       if (!params) {
-        params = {};
+        params = { status: "unverified" };
         if (sortOrder === "a-z" || sortOrder === "z-a") {
           params.sort = sortOrder;
         }
@@ -134,7 +134,7 @@ export default function useCustomers() {
 
   // Sync state to URL searchParams and query API when filters change
   useEffect(() => {
-    const params = {};
+    const params = { status: "unverified" };
     const newSearchParams = new URLSearchParams();
 
     if (sortOrder === "a-z" || sortOrder === "z-a") {
@@ -215,6 +215,12 @@ export default function useCustomers() {
       if (seen.has(uid)) return false;
       seen.add(uid);
       return true;
+    });
+
+    // Only show unverified customers (exclude approved/verified accounts with is_verified === 1)
+    list = list.filter((u) => {
+      const val = u.is_verified !== undefined ? u.is_verified : u.active;
+      return Number(val) !== 1;
     });
 
     // Client-side search matching for instant response
@@ -359,11 +365,16 @@ export default function useCustomers() {
             u.id === user.id ? { ...u, is_verified: nextStatus, active: nextStatus } : u
           )
         );
-        setSelectedUser((prev) =>
-          prev && prev.id === user.id
-            ? { ...prev, is_verified: nextStatus, active: nextStatus }
-            : prev
-        );
+        if (nextStatus === STATUS.ACTIVE) {
+          setDrawerOpen(false);
+          setSelectedUser(null);
+        } else {
+          setSelectedUser((prev) =>
+            prev && prev.id === user.id
+              ? { ...prev, is_verified: nextStatus, active: nextStatus }
+              : prev
+          );
+        }
         const labelMap = {
           [STATUS.ACTIVE]: "approved",
           [STATUS.REJECTED]: "rejected",

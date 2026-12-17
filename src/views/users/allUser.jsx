@@ -30,6 +30,7 @@ import {
   ClearOutlined,
   TeamOutlined,
   SortAscendingOutlined,
+  ClockCircleOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { fetchUsersList, getAllVendors } from '../../services/apiService';
@@ -80,6 +81,7 @@ const UserList = () => {
   const [page, setPage] = useState(initPage > 0 ? initPage : 1);
   const [limit, setLimit] = useState(initLimit > 0 ? initLimit : 10);
   const [totalUsers, setTotalUsers] = useState(0);
+  const [unverifiedCount, setUnverifiedCount] = useState(0);
 
   // Filter states
   const [searchInput, setSearchInput] = useState(initSearch);
@@ -211,10 +213,12 @@ const UserList = () => {
 
         setUsers(rawUsers);
         setTotalUsers(res.total ?? res.pagination?.totalUsers ?? rawUsers.length);
+        setUnverifiedCount(Number(res.unverifiedCount ?? res.raw?.unverified_count ?? 0));
       } else {
         setUsers([]);
         setError(res.error || 'Failed to fetch users list');
         setTotalUsers(0);
+        setUnverifiedCount(0);
       }
     } catch (err) {
       console.error('Failed to fetch users:', err);
@@ -442,15 +446,61 @@ const UserList = () => {
           <h2>Users Management</h2>
           <p>Search, filter by vendor, date, order status, role, and manage user accounts and order histories.</p>
         </div>
-        <Button
-          icon={<ReloadOutlined spin={loading} />}
-          onClick={loadUsers}
-          type="primary"
-          style={{ background: '#088b46', border: 'none', borderRadius: 8, fontWeight: 600 }}
-        >
-          Refresh Users
-        </Button>
+        <Space wrap>
+          {unverifiedCount > 0 && (
+            <Button
+              icon={<ClockCircleOutlined />}
+              onClick={() => navigate('/all-unverified-customers')}
+              style={{
+                background: '#fff7ed',
+                borderColor: '#fdba74',
+                color: '#c2410c',
+                borderRadius: 8,
+                fontWeight: 600,
+              }}
+            >
+              Unverified Customers{' '}
+              <Badge
+                count={unverifiedCount}
+                style={{ backgroundColor: '#f97316', marginLeft: 6, fontWeight: 700 }}
+              />
+            </Button>
+          )}
+          <Button
+            icon={<ReloadOutlined spin={loading} />}
+            onClick={loadUsers}
+            type="primary"
+            style={{ background: '#088b46', border: 'none', borderRadius: 8, fontWeight: 600 }}
+          >
+            Refresh Users
+          </Button>
+        </Space>
       </div>
+
+      {/* Unverified Customers Alert Banner (shown only when unverified customers exist) */}
+      {unverifiedCount > 0 && (
+        <Alert
+          type="warning"
+          showIcon
+          icon={<ClockCircleOutlined style={{ color: '#d97706' }} />}
+          message={
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <span style={{ fontWeight: 600, color: '#92400e' }}>
+                {unverifiedCount} unverified {unverifiedCount === 1 ? 'customer is' : 'customers are'} waiting for approval and {unverifiedCount === 1 ? 'is' : 'are'} hidden from this list.
+              </span>
+              <Button
+                type="primary"
+                size="small"
+                onClick={() => navigate('/all-unverified-customers')}
+                style={{ background: '#d97706', borderColor: '#d97706', borderRadius: 6, fontWeight: 600 }}
+              >
+                Review Unverified Customers ({unverifiedCount})
+              </Button>
+            </div>
+          }
+          style={{ marginBottom: 16, borderRadius: 10, border: '1px solid #fde68a', background: '#fffbeb' }}
+        />
+      )}
 
       {/* KPI Stats Grid */}
       <div className="page-stats-grid">
@@ -484,15 +534,32 @@ const UserList = () => {
           </div>
         </div>
 
-        <div className="page-stat-card">
-          <div className="stat-meta">
-            <div className="stat-label">Page Count</div>
-            <div className="stat-number">{users.length}</div>
+        {unverifiedCount > 0 ? (
+          <div
+            className="page-stat-card"
+            onClick={() => navigate('/all-unverified-customers')}
+            style={{ cursor: 'pointer', borderColor: '#fde68a', background: '#fffbeb' }}
+            title="Click to review unverified customers"
+          >
+            <div className="stat-meta">
+              <div className="stat-label" style={{ color: '#92400e' }}>Unverified Customers</div>
+              <div className="stat-number" style={{ color: '#d97706' }}>{unverifiedCount}</div>
+            </div>
+            <div className="stat-icon" style={{ background: '#fef3c7', color: '#d97706' }}>
+              <ClockCircleOutlined />
+            </div>
           </div>
-          <div className="stat-icon" style={{ background: '#f3e8ff', color: '#9333ea' }}>
-            <UserOutlined />
+        ) : (
+          <div className="page-stat-card">
+            <div className="stat-meta">
+              <div className="stat-label">Page Count</div>
+              <div className="stat-number">{users.length}</div>
+            </div>
+            <div className="stat-icon" style={{ background: '#f3e8ff', color: '#9333ea' }}>
+              <UserOutlined />
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* Filter Bar Card */}
