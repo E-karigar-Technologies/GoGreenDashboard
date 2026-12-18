@@ -166,19 +166,29 @@ export default function useUpdateProduct(form,data) {
     }
   };
 
-  // Gallery image handlers
-  const handleGalleryDraggerChange = (info) => {
-    let files = info.fileList.map(f => f.originFileObj).filter(Boolean);
-    const current = galleryImages;
-    const total = current.length + files.length;
-    let allowedFiles = files;
-    if (total > 5) {
-      allowedFiles = files.slice(0, 5 - current.length);
+  // Gallery image handlers (supports AntD Upload info { fileList }, a File/Blob, or File[])
+  const handleGalleryDraggerChange = (input) => {
+    let files = [];
+    if (Array.isArray(input)) {
+      files = input.map((item) => item?.originFileObj || item).filter((f) => f instanceof Blob || f instanceof File);
+    } else if (input?.fileList) {
+      files = input.fileList.map((f) => f?.originFileObj || f).filter((f) => f instanceof Blob || f instanceof File);
+    } else if (input?.originFileObj instanceof Blob || input?.originFileObj instanceof File) {
+      files = [input.originFileObj];
+    } else if (input instanceof Blob || input instanceof File) {
+      files = [input];
     }
-    const newPreviews = allowedFiles.map(file => URL.createObjectURL(file));
-    setGalleryImages([...current, ...allowedFiles].slice(0, 5));
-    setGalleryPreviews([...galleryPreviews, ...newPreviews].slice(0, 5));
-    // console.log("galleryImages",[...current, ...allowedFiles])
+
+    if (files.length === 0) return;
+
+    setGalleryImages((prevImages) => {
+      const remaining = Math.max(0, 5 - prevImages.length);
+      if (remaining === 0) return prevImages;
+      const allowedFiles = files.slice(0, remaining);
+      const newPreviews = allowedFiles.map((file) => URL.createObjectURL(file));
+      setGalleryPreviews((prevPreviews) => [...prevPreviews, ...newPreviews].slice(0, 5));
+      return [...prevImages, ...allowedFiles].slice(0, 5);
+    });
   };
   const handleRemoveGalleryImage = (idx) => {
     const newImages = [...galleryImages];
@@ -500,9 +510,10 @@ export default function useUpdateProduct(form,data) {
       // }
       // Product Image
       console.log("productImage",productImage )
-      if (productImage && productImage[0]?.originFileObj) {
-        
-        formData.append("featuredImage", productImage[0].originFileObj);
+      const rawFeatured = productImage?.[0];
+      const featuredFile = rawFeatured?.originFileObj || (rawFeatured instanceof File || rawFeatured instanceof Blob ? rawFeatured : null);
+      if (featuredFile) {
+        formData.append("featuredImage", featuredFile);
       }
       // Gallery Images
       console.log(galleryImages);

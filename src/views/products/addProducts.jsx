@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Form, Input, Select, Upload, Button, Space, message, Checkbox, Switch, InputNumber, Modal, Slider, Card, Row, Col, Tag, Tooltip } from 'antd';
 import { PlusOutlined, MinusCircleOutlined, UploadOutlined, DollarOutlined, ArrowLeftOutlined, SaveOutlined, PictureOutlined, ShopOutlined, AppstoreOutlined, TagsOutlined } from '@ant-design/icons';
 import Cropper from 'react-easy-crop';
@@ -80,6 +80,10 @@ const ProductRegistration = ({ data }) => {
   const [zoom, setZoom] = useState(1);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
   const [cropContext, setCropContext] = useState({ type: null });
+  const [cropProcessing, setCropProcessing] = useState(false);
+  const [queuedCount, setQueuedCount] = useState(0);
+  const cropQueueRef = useRef([]);
+  const activeCropFileRef = useRef(null);
   const [productPreview, setProductPreview] = useState(null);
   const CROP_CONTAINER_WIDTH = 640;
   const CROP_CONTAINER_HEIGHT = 400;
@@ -100,10 +104,13 @@ const ProductRegistration = ({ data }) => {
           reject(new Error('Canvas not supported'));
           return;
         }
-        const { width, height, x, y } = cropPixels;
+        const safeWidth = Math.max(1, Math.round(cropPixels?.width || image.naturalWidth));
+        const safeHeight = Math.max(1, Math.round(cropPixels?.height || image.naturalHeight));
+        const safeX = Math.max(0, Math.round(cropPixels?.x || 0));
+        const safeY = Math.max(0, Math.round(cropPixels?.y || 0));
         canvas.width = OUTPUT_WIDTH;
         canvas.height = OUTPUT_HEIGHT;
-        ctx.drawImage(image, x, y, width, height, 0, 0, OUTPUT_WIDTH, OUTPUT_HEIGHT);
+        ctx.drawImage(image, safeX, safeY, safeWidth, safeHeight, 0, 0, OUTPUT_WIDTH, OUTPUT_HEIGHT);
         canvas.toBlob((blob) => {
           if (!blob) return reject(new Error('Canvas is empty'));
           resolve(blob);
@@ -114,48 +121,122 @@ const ProductRegistration = ({ data }) => {
     });
   };
 
-  const openCropperForFile = (type, file) => {
+  const startCropItem = (type, file) => {
     const url = URL.createObjectURL(file);
-    setRawImageUrl(url);
+    activeCropFileRef.current = { type, file };
+    setRawImageUrl((prevUrl) => {
+      if (prevUrl) URL.revokeObjectURL(prevUrl);
+      return url;
+    });
     setCrop({ x: 0, y: 0 });
     const isSmallScreen = typeof window !== 'undefined' && window.innerWidth < 576;
     setCropScale(isSmallScreen ? 0.4 : 0.8);
     setZoom(1);
     setCroppedAreaPixels(null);
     setCropContext({ type, file });
+    setQueuedCount(cropQueueRef.current.length);
     setCropModalOpen(true);
   };
 
+  const openCropperForFile = (type, file) => {
+    if (type === 'featured') {
+      startCropItem(type, file);
+      return;
+    }
+
+    const activeGallerySlots =
+      galleryImages.length +
+      (activeCropFileRef.current?.type === 'gallery' ? 1 : 0) +
+      cropQueueRef.current.filter((item) => item.type === 'gallery').length;
+
+    if (activeGallerySlots >= 5) {
+      message.warning('Maximum 5 gallery images allowed.');
+      return;
+    }
+
+    if (!activeCropFileRef.current) {
+      startCropItem(type, file);
+    } else {
+      cropQueueRef.current.push({ type, file });
+      setQueuedCount(cropQueueRef.current.length);
+    }
+  };
+
   const handleCropConfirm = async () => {
+    if (cropProcessing) return;
     try {
       if (!rawImageUrl || !croppedAreaPixels || !cropContext?.file) return;
+      setCropProcessing(true);
+
       const croppedBlob = await getCroppedBlob(rawImageUrl, croppedAreaPixels);
-      const compressedBlob = await imageCompression(croppedBlob, {
-        maxSizeMB: 0.5,
-        useWebWorker: true,
-        maxWidthOrHeight: 2000,
-      });
-      const compressedFile = new File([compressedBlob], cropContext.file.name || 'image.jpg', { type: 'image/jpeg' });
+      let finalBlob = croppedBlob;
+      try {
+        finalBlob = await imageCompression(croppedBlob, {
+          maxSizeMB: 0.5,
+          useWebWorker: true,
+          maxWidthOrHeight: 2000,
+        });
+      } catch (compErr) {
+        console.warn('Image compression skipped, using cropped blob:', compErr);
+      }
+
+      const rawName = cropContext.file.name || 'image.jpg';
+      const outputName = rawName.replace(/\.[^/.]+$/, '') + '.jpg';
+      const compressedFile = new File([finalBlob], outputName, { type: 'image/jpeg' });
+      const previewUrl = URL.createObjectURL(compressedFile);
+
       if (cropContext.type === 'featured') {
-        const previewUrl = URL.createObjectURL(compressedFile);
-        compressedFile.thumbUrl = previewUrl;
-        form.setFieldsValue({ product_image: [compressedFile] });
+        const uploadFileObj = {
+          uid: `featured-${Date.now()}`,
+          name: compressedFile.name,
+          status: 'done',
+          url: previewUrl,
+          thumbUrl: previewUrl,
+          originFileObj: compressedFile,
+        };
+        form.setFieldsValue({ product_image: [uploadFileObj] });
         setProductPreview(previewUrl);
         setTimeout(() => form.validateFields(['product_image']), 50);
       } else if (cropContext.type === 'gallery') {
-        handleGalleryDraggerChange(compressedFile);
+        URL.revokeObjectURL(previewUrl);
+        handleGalleryDraggerChange({
+          fileList: [
+            {
+              uid: `gallery-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              name: compressedFile.name,
+              status: 'done',
+              originFileObj: compressedFile,
+            },
+          ],
+        });
       }
-      setCropModalOpen(false);
+
       URL.revokeObjectURL(rawImageUrl);
-      setRawImageUrl(null);
-      setCropContext({ type: null });
+      activeCropFileRef.current = null;
+
+      if (cropQueueRef.current.length > 0) {
+        const next = cropQueueRef.current.shift();
+        setQueuedCount(cropQueueRef.current.length);
+        startCropItem(next.type, next.file);
+      } else {
+        setCropModalOpen(false);
+        setRawImageUrl(null);
+        setCropContext({ type: null });
+        setQueuedCount(0);
+      }
     } catch (err) {
+      console.error('Crop confirm error:', err);
       message.error('Failed to process image. Try another file.');
+    } finally {
+      setCropProcessing(false);
     }
   };
 
   const handleCropCancel = () => {
     if (rawImageUrl) URL.revokeObjectURL(rawImageUrl);
+    cropQueueRef.current = [];
+    activeCropFileRef.current = null;
+    setQueuedCount(0);
     setRawImageUrl(null);
     setCropModalOpen(false);
     setCropContext({ type: null });
@@ -367,6 +448,10 @@ const ProductRegistration = ({ data }) => {
                   accept="image/*"
                   showUploadList={false}
                   beforeUpload={(file) => {
+                    if (!file.type || !file.type.startsWith('image/')) {
+                      message.error('You can only upload image files!');
+                      return Upload.LIST_IGNORE;
+                    }
                     if (galleryImages.length >= 5) {
                       message.warning('Maximum 5 images allowed.');
                       return Upload.LIST_IGNORE;
@@ -695,7 +780,21 @@ const ProductRegistration = ({ data }) => {
       </Modal>
 
       {/* Crop Modal */}
-      <Modal open={cropModalOpen} onCancel={handleCropCancel} onOk={handleCropConfirm} okText="Crop & Use" centered destroyOnClose width={720}>
+      <Modal
+        title={
+          cropContext?.type === 'gallery'
+            ? `Crop Gallery Image${queuedCount > 0 ? ` (${queuedCount} more in queue)` : ''}`
+            : 'Crop Featured Product Image'
+        }
+        open={cropModalOpen}
+        onCancel={handleCropCancel}
+        onOk={handleCropConfirm}
+        okText={queuedCount > 0 ? 'Crop & Next' : 'Crop & Use'}
+        confirmLoading={cropProcessing}
+        centered
+        destroyOnClose
+        width={720}
+      >
         <div style={{ position: 'relative', width: '100%', height: 400, background: '#1e293b', borderRadius: 8, overflow: 'hidden' }}>
           {rawImageUrl && (
             <Cropper

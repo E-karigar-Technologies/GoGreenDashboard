@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Form, Input, Select, Upload, Button, Space, message, Checkbox, Switch, InputNumber, Modal as AntModal, Slider, Card, Row, Col, Tag, Tooltip } from "antd";
 import { PlusOutlined, MinusCircleOutlined, UploadOutlined, DollarOutlined, ArrowLeftOutlined, SaveOutlined, PictureOutlined, ShopOutlined, AppstoreOutlined, TagsOutlined } from "@ant-design/icons";
 import { getAllCategories, getAllSubCategoriesbyID, productfetchBrands, addProduct, getProductById } from "../../../services/apiService";
@@ -112,6 +112,10 @@ const UpdateProduct = () => {
   const [zoom, setZoom] = useState(1);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
   const [cropContext, setCropContext] = useState({ type: null });
+  const [cropProcessing, setCropProcessing] = useState(false);
+  const [queuedCount, setQueuedCount] = useState(0);
+  const cropQueueRef = useRef([]);
+  const activeCropFileRef = useRef(null);
   const CROP_CONTAINER_WIDTH = 640;
   const CROP_CONTAINER_HEIGHT = 400;
   const [cropScale, setCropScale] = useState(0.8);
@@ -125,55 +129,139 @@ const UpdateProduct = () => {
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
       if (!ctx) { reject(new Error('Canvas not supported')); return; }
-      const { width, height, x, y } = cropPixels;
+      const safeWidth = Math.max(1, Math.round(cropPixels?.width || image.naturalWidth));
+      const safeHeight = Math.max(1, Math.round(cropPixels?.height || image.naturalHeight));
+      const safeX = Math.max(0, Math.round(cropPixels?.x || 0));
+      const safeY = Math.max(0, Math.round(cropPixels?.y || 0));
       canvas.width = OUTPUT_WIDTH;
       canvas.height = OUTPUT_HEIGHT;
-      ctx.drawImage(image, x, y, width, height, 0, 0, OUTPUT_WIDTH, OUTPUT_HEIGHT);
+      ctx.drawImage(image, safeX, safeY, safeWidth, safeHeight, 0, 0, OUTPUT_WIDTH, OUTPUT_HEIGHT);
       canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Canvas is empty')), 'image/jpeg', 0.92);
     };
     image.onerror = reject;
     image.src = imageSrc;
   });
 
-  const openCropperForFile = (type, pickedFile) => {
+  const startCropItem = (type, pickedFile) => {
     const url = URL.createObjectURL(pickedFile);
-    setRawImageUrl(url);
-    setCropContext({ type });
+    activeCropFileRef.current = { type, file: pickedFile };
+    setRawImageUrl((prevUrl) => {
+      if (prevUrl) URL.revokeObjectURL(prevUrl);
+      return url;
+    });
+    setCropContext({ type, file: pickedFile });
     setCrop({ x: 0, y: 0 });
     const isSmallScreen = typeof window !== 'undefined' && window.innerWidth < 576;
     setCropScale(isSmallScreen ? 0.4 : 0.8);
     setZoom(1);
     setCroppedAreaPixels(null);
+    setQueuedCount(cropQueueRef.current.length);
     setCropModalOpen(true);
   };
 
+  const openCropperForFile = (type, pickedFile) => {
+    if (type === 'featured') {
+      startCropItem(type, pickedFile);
+      return;
+    }
+
+    const activeGallerySlots =
+      galleryImages.length +
+      (activeCropFileRef.current?.type === 'gallery' ? 1 : 0) +
+      cropQueueRef.current.filter((item) => item.type === 'gallery').length;
+
+    if (activeGallerySlots >= 5) {
+      message.warning('Maximum 5 gallery images allowed.');
+      return;
+    }
+
+    if (!activeCropFileRef.current) {
+      startCropItem(type, pickedFile);
+    } else {
+      cropQueueRef.current.push({ type, file: pickedFile });
+      setQueuedCount(cropQueueRef.current.length);
+    }
+  };
+
   const handleCropConfirm = async () => {
+    if (cropProcessing) return;
     try {
       if (!rawImageUrl || !croppedAreaPixels) return;
+      setCropProcessing(true);
+
       const croppedBlob = await getCroppedBlob(rawImageUrl, croppedAreaPixels);
-      const compressedBlob = await imageCompression(croppedBlob, {
-        maxSizeMB: 0.5,
-        useWebWorker: true,
-        maxWidthOrHeight: 2000,
-      });
-      const compressedFile = new File([compressedBlob], 'cropped.jpg', { type: 'image/jpeg' });
-      if (cropContext.type === 'featured') {
-        handleImageChange({ fileList: [compressedFile] });
-      } else if (cropContext.type === 'gallery') {
-        handleGalleryDraggerChange(compressedFile);
+      let finalBlob = croppedBlob;
+      try {
+        finalBlob = await imageCompression(croppedBlob, {
+          maxSizeMB: 0.5,
+          useWebWorker: true,
+          maxWidthOrHeight: 2000,
+        });
+      } catch (compErr) {
+        console.warn('Image compression skipped, using cropped blob:', compErr);
       }
-      setCropModalOpen(false);
+
+      const rawName = cropContext?.file?.name || 'cropped.jpg';
+      const outputName = rawName.replace(/\.[^/.]+$/, '') + '.jpg';
+      const compressedFile = new File([finalBlob], outputName, { type: 'image/jpeg' });
+      const previewUrl = URL.createObjectURL(compressedFile);
+
+      if (cropContext.type === 'featured') {
+        handleImageChange({
+          fileList: [
+            {
+              uid: `featured-${Date.now()}`,
+              name: compressedFile.name,
+              status: 'done',
+              url: previewUrl,
+              thumbUrl: previewUrl,
+              originFileObj: compressedFile,
+            },
+          ],
+        });
+      } else if (cropContext.type === 'gallery') {
+        URL.revokeObjectURL(previewUrl);
+        handleGalleryDraggerChange({
+          fileList: [
+            {
+              uid: `gallery-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              name: compressedFile.name,
+              status: 'done',
+              originFileObj: compressedFile,
+            },
+          ],
+        });
+      }
+
       URL.revokeObjectURL(rawImageUrl);
-      setRawImageUrl(null);
+      activeCropFileRef.current = null;
+
+      if (cropQueueRef.current.length > 0) {
+        const next = cropQueueRef.current.shift();
+        setQueuedCount(cropQueueRef.current.length);
+        startCropItem(next.type, next.file);
+      } else {
+        setCropModalOpen(false);
+        setRawImageUrl(null);
+        setCropContext({ type: null });
+        setQueuedCount(0);
+      }
     } catch (err) {
+      console.error('Crop confirm error:', err);
       message.error('Failed to process image. Try another file.');
+    } finally {
+      setCropProcessing(false);
     }
   };
 
   const handleCropCancel = () => {
     if (rawImageUrl) URL.revokeObjectURL(rawImageUrl);
+    cropQueueRef.current = [];
+    activeCropFileRef.current = null;
+    setQueuedCount(0);
     setRawImageUrl(null);
     setCropModalOpen(false);
+    setCropContext({ type: null });
   };
 
   return (
@@ -363,6 +451,10 @@ const UpdateProduct = () => {
                   accept="image/*"
                   showUploadList={false}
                   beforeUpload={(file) => {
+                    if (!file.type || !file.type.startsWith('image/')) {
+                      message.error('You can only upload image files!');
+                      return Upload.LIST_IGNORE;
+                    }
                     if (galleryImages.length >= 5) {
                       message.warning('Maximum 5 images allowed.');
                       return Upload.LIST_IGNORE;
@@ -666,10 +758,16 @@ const UpdateProduct = () => {
 
       {/* Crop Modal */}
       <AntModal
+        title={
+          cropContext?.type === 'gallery'
+            ? `Crop Gallery Image${queuedCount > 0 ? ` (${queuedCount} more in queue)` : ''}`
+            : 'Crop Featured Product Image'
+        }
         open={cropModalOpen}
         onCancel={handleCropCancel}
         onOk={handleCropConfirm}
-        okText="Crop & Use"
+        okText={queuedCount > 0 ? "Crop & Next" : "Crop & Use"}
+        confirmLoading={cropProcessing}
         centered
         destroyOnClose
         width={720}
