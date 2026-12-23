@@ -58,6 +58,18 @@ export const calculateOrderFinancials = (record) => {
   };
 };
 
+const COD_PAYMENT_METHODS = new Set(['cod', 'cash', 'cash on delivery', 'cash_on_delivery']);
+
+/**
+ * Treat explicitly paid orders and non-COD online payment methods as paid.
+ */
+export const isOrderPaid = (order) => {
+  if (!order) return false;
+  if (Number(order.order_payment_status) === 1) return true;
+  const method = typeof order.payment_method === 'string' ? order.payment_method.trim().toLowerCase() : '';
+  return method !== '' && !COD_PAYMENT_METHODS.has(method);
+};
+
 export const getOrderStatus = (status) => {
   const num = status === null || status === undefined ? 0 : Number(status);
   switch (num) {

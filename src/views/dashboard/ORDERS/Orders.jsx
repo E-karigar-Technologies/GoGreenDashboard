@@ -17,7 +17,7 @@ import {
   CloseCircleOutlined,
   ExclamationCircleOutlined,
 } from '@ant-design/icons';
-import useOrder, { getOrderStatus, parseOrderTime, parseOrderIdNum, calculateOrderFinancials } from './hooks/useOrder';
+import useOrder, { getOrderStatus, parseOrderTime, parseOrderIdNum, calculateOrderFinancials, isOrderPaid } from './hooks/useOrder';
 import useOrderFilterOptions from './hooks/useOrderFilterOptions';
 import SingleOrder from './SingleOrder';
 import OrderFilters from './OrderFilters';
@@ -90,7 +90,7 @@ const Orders = () => {
     const r = record.rider;
     const products = record.products || [];
     const pm = record.payment_method || 'COD';
-    const isPaid = record.order_payment_status === 1;
+    const isPaid = isOrderPaid(record);
     const statusNum = Number(record.order_status);
     const isRejected = (statusNum === 3 || statusNum === 5 || Boolean(record.reject_reason)) && statusNum !== 7;
     const rejectReason = record.reject_reason || (isRejected ? 'No specific reason provided by vendor/store' : null);
@@ -546,7 +546,7 @@ const Orders = () => {
       render: (_, record) => {
         const { overall } = calculateOrderFinancials(record);
         const pm = record.payment_method || 'COD';
-        const isPaid = record.order_payment_status === 1;
+        const isPaid = isOrderPaid(record);
 
         return (
           <div style={{ minWidth: 110 }}>

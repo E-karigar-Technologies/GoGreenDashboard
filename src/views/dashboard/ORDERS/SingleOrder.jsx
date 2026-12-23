@@ -21,7 +21,7 @@ import {
   Compass,
   AlertCircle
 } from 'lucide-react';
-import { getOrderStatus, calculateOrderFinancials } from './hooks/useOrder';
+import { getOrderStatus, calculateOrderFinancials, isOrderPaid } from './hooks/useOrder';
 import styles from './orders.module.scss';
 
 const labelFixedStyle = { width: 140, fontWeight: 600, color: '#64748b', fontSize: '13.5px' };
@@ -753,8 +753,8 @@ const SingleOrder = ({ order, onBack }) => {
                 <div style={fieldRowStyle}>
                   <span style={labelFixedStyle}>Payment Status:</span>
                   <span style={valueFlexStyle}>
-                    <Tag color={order.order_payment_status === 1 ? 'green' : 'volcano'} style={{ fontWeight: 700, margin: 0 }}>
-                      {order.order_payment_status === 1 ? 'PAID' : 'UNPAID'}
+                    <Tag color={isOrderPaid(order) ? 'green' : 'volcano'} style={{ fontWeight: 700, margin: 0 }}>
+                      {isOrderPaid(order) ? 'PAID' : 'UNPAID'}
                     </Tag>
                   </span>
                 </div>
