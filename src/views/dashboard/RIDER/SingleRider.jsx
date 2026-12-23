@@ -24,7 +24,7 @@ import {
   TrendingUp,
   TrendingDown
 } from 'lucide-react';
-import { EyeOutlined, SearchOutlined, ReloadOutlined, EditOutlined, SyncOutlined, CheckCircleOutlined, ClockCircleOutlined, CloseCircleOutlined, UserOutlined, BankOutlined, FileTextOutlined, InfoCircleOutlined, QuestionCircleOutlined, StopOutlined } from '@ant-design/icons';
+import { EyeOutlined, SearchOutlined, ReloadOutlined, EditOutlined, SyncOutlined, CheckCircleOutlined, ClockCircleOutlined, CloseCircleOutlined, UserOutlined, BankOutlined, FileTextOutlined, InfoCircleOutlined, QuestionCircleOutlined, StopOutlined, PlusOutlined, MinusOutlined } from '@ant-design/icons';
 import { ResponsiveContainer, Tooltip, AreaChart, Area, CartesianGrid, XAxis, YAxis, Legend, PieChart, Pie, Cell } from 'recharts';
 import dayjs from 'dayjs';
 import { getRiderById, getRiderShares, getRiderWithdrawalsById, getRiderWithdrawals, updateRiderWithdrawal, updateRiderPaymentTransactionStatus } from '../../../services/apiService';
@@ -555,11 +555,90 @@ const RiderDashboard = () => {
     });
   }, [walletSummary.allTransactions, walletStatusFilter, walletDateRange, walletSearch]);
 
+  const renderPlusExpandIcon = ({ expanded, onExpand, record }) => (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onExpand(record, e);
+      }}
+      style={{
+        width: 22,
+        height: 22,
+        borderRadius: '50%',
+        border: expanded ? '1px solid #cbd5e1' : '1px solid #86efac',
+        background: expanded ? '#f1f5f9' : '#f0fdf4',
+        color: expanded ? '#64748b' : '#16a34a',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        cursor: 'pointer',
+        fontSize: 11,
+        padding: 0,
+        transition: 'all 0.2s',
+      }}
+      title={expanded ? 'Collapse extra details' : 'Expand extra columns & details'}
+    >
+      {expanded ? <MinusOutlined /> : <PlusOutlined />}
+    </button>
+  );
+
+  const renderExpandedWalletRow = (record) => {
+    const d = record.date ? dayjs(record.date) : null;
+    const info = getWithdrawalStatusInfo(record.status || record.statusLabel);
+    return (
+      <div style={{ background: '#f8fafc', padding: 14, borderRadius: 8, border: '1px solid #e2e8f0' }}>
+        <Row gutter={[16, 12]}>
+          <Col xs={24} sm={12} md={8}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>
+              Details & Description
+            </div>
+            <div style={{ fontWeight: 600, color: '#0f172a', fontSize: 13 }}>{record.title || '-'}</div>
+            {record.subtitle && <div style={{ fontSize: 12, color: '#475569', marginTop: 2 }}>{record.subtitle}</div>}
+          </Col>
+          <Col xs={24} sm={12} md={8}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>
+              Date & Time
+            </div>
+            <div style={{ fontWeight: 600, color: '#0f172a', fontSize: 13 }}>
+              {d && d.isValid() ? d.format('DD MMM YYYY, hh:mm A') : '-'}
+            </div>
+            <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>{info.meaning}</div>
+          </Col>
+          <Col xs={24} sm={12} md={8}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>
+              Reference & Actions
+            </div>
+            <div style={{ fontWeight: 600, color: '#0f172a', fontSize: 13, marginBottom: 8 }}>{record.uid}</div>
+            <Space size={8} wrap>
+              <Button
+                type="primary"
+                size="small"
+                icon={<EditOutlined />}
+                style={{ borderRadius: 6, fontWeight: 600 }}
+                onClick={() => handleOpenWithdrawalUpdateModal(record.rawRecord || record)}
+              >
+                Update
+              </Button>
+              <Button
+                size="small"
+                icon={<EyeOutlined />}
+                style={{ borderRadius: 6 }}
+                onClick={() => setSelectedWithdrawalDetail(record.rawRecord || record)}
+              >
+                View
+              </Button>
+            </Space>
+          </Col>
+        </Row>
+      </div>
+    );
+  };
+
   const walletTableColumns = [
     {
       title: 'Reference / ID',
       key: 'uid',
-      width: 175,
       render: (_, record) => (
         <div>
           <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '13.5px' }}>
@@ -576,6 +655,7 @@ const RiderDashboard = () => {
     {
       title: 'Details & Description',
       key: 'description',
+      responsive: ['lg'],
       render: (_, record) => (
         <div>
           <div style={{ fontWeight: 600, color: '#1e293b', fontSize: '13px' }}>
@@ -590,7 +670,7 @@ const RiderDashboard = () => {
     {
       title: 'Date & Time',
       key: 'date',
-      width: 160,
+      responsive: ['md'],
       sorter: (a, b) => (new Date(a.date).getTime() || 0) - (new Date(b.date).getTime() || 0),
       render: (_, record) => {
         const d = record.date ? dayjs(record.date) : null;
@@ -609,7 +689,6 @@ const RiderDashboard = () => {
     {
       title: 'Amount',
       key: 'amount',
-      width: 160,
       sorter: (a, b) => a.amount - b.amount,
       render: (_, record) => (
         <div>
@@ -638,7 +717,6 @@ const RiderDashboard = () => {
         </span>
       ),
       key: 'status',
-      width: 140,
       render: (_, record) => {
         const info = getWithdrawalStatusInfo(record.status || record.statusLabel);
         return (
@@ -653,8 +731,8 @@ const RiderDashboard = () => {
     {
       title: 'Action',
       key: 'action',
-      width: 155,
       align: 'center',
+      responsive: ['sm'],
       render: (_, record) => (
         <Space size={6}>
           <Button
@@ -853,51 +931,189 @@ const RiderDashboard = () => {
     };
   }, [riderData?.orders, selectedStart, selectedEnd, orderSearch, orderStatusFilter, orderTypeFilter]);
 
-  // Unified Rider Orders Table Columns
+  // Expanded row showing all extra order columns when user clicks the '+' button
+  const renderExpandedRiderOrderRow = (record) => {
+    const cust = record.customer || {};
+    const custName = [cust.firstname, cust.lastname].filter(Boolean).join(' ') || record.firstname || 'Customer';
+    const phone = cust.phonenumber || record.phonenumber;
+    const email = cust.email || record.email;
+    const addrText = typeof cust.address === 'string'
+      ? cust.address
+      : (typeof record.address === 'string' ? record.address : record.address?.address);
+    const prods = Array.isArray(record.products) ? record.products : [];
+    const { itemsPrice, delCharge, fastDelCharge, tipAmt, tipPct, overallAmt, totalRiderShare } = computeOrderFinancials(record);
+    const dateVal = record.order_date || record.created_at;
+    const s = getRiderOrderStatus(record.order_status);
+
+    return (
+      <div style={{ background: '#f8fafc', padding: '14px 16px', borderRadius: 10, border: '1px solid #e2e8f0' }}>
+        <Row gutter={[16, 14]}>
+          {/* Extra Column Group 1: Full Customer & Delivery Address */}
+          <Col xs={24} md={8}>
+            <div style={{ background: '#ffffff', padding: 12, borderRadius: 8, border: '1px solid #e2e8f0', height: '100%' }}>
+              <div style={{ fontSize: 11.5, fontWeight: 700, color: '#0284c7', textTransform: 'uppercase', marginBottom: 6 }}>
+                Customer & Delivery Address
+              </div>
+              <div style={{ fontWeight: 700, color: '#0f172a', fontSize: 13.5 }}>{custName}</div>
+              {(phone || email) && (
+                <div style={{ fontSize: 12, color: '#475569', marginTop: 4 }}>
+                  {phone && <div>📞 {phone}</div>}
+                  {email && <div style={{ wordBreak: 'break-all' }}>✉️ {email}</div>}
+                </div>
+              )}
+              <div style={{ fontSize: 12, color: '#334155', marginTop: 6, background: '#f1f5f9', padding: '6px 8px', borderRadius: 6 }}>
+                📍 {addrText || 'No delivery address provided'}
+              </div>
+            </div>
+          </Col>
+
+          {/* Extra Column Group 2: Items, Products & Quantity */}
+          <Col xs={24} md={8}>
+            <div style={{ background: '#ffffff', padding: 12, borderRadius: 8, border: '1px solid #e2e8f0', height: '100%' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <span style={{ fontSize: 11.5, fontWeight: 700, color: '#d97706', textTransform: 'uppercase' }}>
+                  Items & Products
+                </span>
+                <Tag color="blue" style={{ margin: 0, fontWeight: 700, fontSize: 11 }}>
+                  Qty: {record.total_quantity || 0}
+                </Tag>
+              </div>
+              {prods.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 160, overflowY: 'auto' }}>
+                  {prods.map((p, idx) => (
+                    <div key={idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12, borderBottom: '1px dashed #f1f5f9', paddingBottom: 4 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                        {p.product_image ? (
+                          <img src={p.product_image} alt="Prod" style={{ width: 26, height: 26, borderRadius: 4, objectFit: 'cover', flexShrink: 0 }} />
+                        ) : (
+                          <Package size={16} color="#0284c7" style={{ flexShrink: 0 }} />
+                        )}
+                        <span style={{ fontWeight: 600, color: '#1e293b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {p.product_name}
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                        <Tag color="blue" style={{ fontSize: 10, padding: '0 4px', margin: 0 }}>x{p.product_quantity}</Tag>
+                        <span style={{ color: '#0f172a', fontWeight: 600 }}>${Number(p.single_item_price || 0).toFixed(2)}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div style={{ color: '#94a3b8', fontSize: 12 }}>No product items recorded</div>
+              )}
+            </div>
+          </Col>
+
+          {/* Extra Column Group 3: Financials, Order Date & Actions */}
+          <Col xs={24} md={8}>
+            <div style={{ background: '#ffffff', padding: 12, borderRadius: 8, border: '1px solid #e2e8f0', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 700, color: '#088b46', textTransform: 'uppercase' }}>
+                    Order Breakdown & Date
+                  </span>
+                  <Tag color={s.color} style={{ margin: 0, fontWeight: 600, fontSize: 11 }}>{s.text}</Tag>
+                </div>
+
+                <div style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: '#64748b' }}>Items Price:</span>
+                    <strong>${Number(itemsPrice || 0).toFixed(2)}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: '#64748b' }}>Delivery Fee:</span>
+                    <span>${Number(delCharge || 0).toFixed(2)}</span>
+                  </div>
+                  {Number(fastDelCharge || 0) > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#64748b' }}>Fast Delivery Fee:</span>
+                      <span>${Number(fastDelCharge || 0).toFixed(2)}</span>
+                    </div>
+                  )}
+                  {Number(tipAmt || 0) > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#64748b' }}>Customer Tip {tipPct > 0 ? `(${tipPct}%)` : ''}:</span>
+                      <span style={{ color: '#d97706', fontWeight: 600 }}>+${Number(tipAmt || 0).toFixed(2)}</span>
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px dashed #e2e8f0', paddingTop: 4, marginTop: 2 }}>
+                    <span style={{ fontWeight: 600, color: '#0f172a' }}>Overall Order Amount:</span>
+                    <strong style={{ color: '#0f172a' }}>${Number(overallAmt || 0).toFixed(2)}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ fontWeight: 700, color: '#088b46' }}>Total Rider Share:</span>
+                    <strong style={{ color: '#088b46', fontSize: 13.5 }}>${Number(totalRiderShare || 0).toFixed(2)}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 10, paddingTop: 8, borderTop: '1px solid #f1f5f9' }}>
+                <span style={{ fontSize: 11.5, color: '#64748b' }}>
+                  🕒 {dateVal ? dayjs(dateVal).format('DD MMM YYYY, hh:mm A') : '-'}
+                </span>
+                <Button
+                  type="primary"
+                  size="small"
+                  icon={<EyeOutlined />}
+                  style={{ borderRadius: 6, background: '#088b46', border: 'none', fontWeight: 600 }}
+                  onClick={() => setSelectedRiderOrder(record)}
+                >
+                  Full Details
+                </Button>
+              </div>
+            </div>
+          </Col>
+        </Row>
+      </div>
+    );
+  };
+
+  // Unified Rider Orders Table Columns (compact to fit cleanly without horizontal scroll; extra columns open via '+' button)
   const riderOrderColumns = [
     {
       title: 'Order ID',
       key: 'order_id',
-      width: 170,
-      render: (_, record) => (
-        <div>
-          <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '13.5px' }}>
-            {record.order_uid || record.id || '-'}
+      render: (_, record) => {
+        const prodsCount = (record.products || []).length;
+        return (
+          <div>
+            <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '13px', wordBreak: 'break-word' }}>
+              {record.order_uid || record.id || '-'}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
+              {record.id && (
+                <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 500 }}>
+                  ID: #{record.id}
+                </span>
+              )}
+              {prodsCount > 0 && (
+                <Tag color="blue" style={{ fontSize: '10px', padding: '0 5px', margin: 0, lineHeight: '16px' }}>
+                  {prodsCount} {prodsCount === 1 ? 'Item' : 'Items'} • Qty {record.total_quantity || 0}
+                </Tag>
+              )}
+            </div>
           </div>
-          {record.id && (
-            <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 500 }}>
-              ID: #{record.id}
-            </span>
-          )}
-        </div>
-      ),
+        );
+      },
     },
     {
-      title: 'Customer & Address',
+      title: 'Customer',
       key: 'customer',
-      width: 250,
+      responsive: ['sm'],
       render: (_, record) => {
         const cust = record.customer || {};
         const custName = [cust.firstname, cust.lastname].filter(Boolean).join(' ') || record.firstname || 'Customer';
         const phone = cust.phonenumber || record.phonenumber;
-        const email = cust.email || record.email;
-        const addrText = typeof cust.address === 'string' ? cust.address : (typeof record.address === 'string' ? record.address : record.address?.address);
 
         return (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '13.5px' }}>
+            <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '13px' }}>
               {custName}
             </div>
-            {(phone || email) && (
+            {phone && (
               <div style={{ fontSize: '11.5px', color: '#64748b' }}>
-                {phone && <span>📞 {phone}</span>}
-                {phone && email && <span style={{ margin: '0 4px' }}>•</span>}
-                {email && <span style={{ wordBreak: 'break-all' }}>{email}</span>}
-              </div>
-            )}
-            {addrText && (
-              <div style={{ fontSize: '11.5px', color: '#475569', marginTop: 2, lineHeight: 1.3 }}>
-                📍 {addrText.length > 40 ? `${addrText.slice(0, 40)}...` : addrText}
+                📞 {phone}
               </div>
             )}
           </div>
@@ -905,78 +1121,30 @@ const RiderDashboard = () => {
       },
     },
     {
-      title: 'Items & Products',
-      key: 'products',
-      render: (_, record) => {
-        const prods = record.products || [];
-        if (!prods.length) return <span style={{ color: '#94a3b8' }}>No items</span>;
-        return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {prods.map((p, idx) => (
-              <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '12px' }}>
-                {p.product_image ? (
-                  <img src={p.product_image} alt="Prod" style={{ width: 24, height: 24, borderRadius: 4, objectFit: 'cover' }} />
-                ) : (
-                  <Package size={16} color="#0284c7" />
-                )}
-                <span style={{ fontWeight: 600, color: '#1e293b' }}>{p.product_name}</span>
-                <Tag color="blue" style={{ fontSize: '10px', padding: '0 4px', margin: 0 }}>x{p.product_quantity}</Tag>
-                <span style={{ color: '#64748b' }}>${Number(p.single_item_price || 0).toFixed(2)}</span>
-              </div>
-            ))}
-          </div>
-        );
-      },
-    },
-    {
-      title: 'Qty',
-      dataIndex: 'total_quantity',
-      key: 'total_quantity',
-      align: 'center',
-      width: 65,
-      render: (qty) => <Badge count={qty || 0} style={{ backgroundColor: '#0284c7' }} />,
-    },
-    {
-      title: 'Overall Amount',
-      key: 'overall_amount',
-      width: 140,
-      align: 'right',
-      sorter: (a, b) => computeOrderFinancials(a).overallAmt - computeOrderFinancials(b).overallAmt,
-      render: (_, record) => {
-        const { overallAmt } = computeOrderFinancials(record);
-        return (
-          <strong style={{ color: '#0f172a', fontSize: '14.5px' }}>
-            ${overallAmt.toFixed(2)}
-          </strong>
-        );
-      },
-    },
-    {
-      title: 'Rider Share (Earnings)',
+      title: 'Rider Share',
       key: 'rider_share',
-      width: 220,
       align: 'right',
       sorter: (a, b) => computeOrderFinancials(a).totalRiderShare - computeOrderFinancials(b).totalRiderShare,
       render: (_, record) => {
         const { totalRiderShare, delCharge, fastDelCharge, tipAmt, tipPct } = computeOrderFinancials(record);
         return (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
-            <strong style={{ color: record.order_status === 4 ? '#16a34a' : (record.order_status === 3 || record.order_status === 5) ? '#dc2626' : '#d97706', fontSize: '15px' }}>
+            <strong style={{ color: record.order_status === 4 ? '#16a34a' : (record.order_status === 3 || record.order_status === 5) ? '#dc2626' : '#d97706', fontSize: '14.5px' }}>
               ${totalRiderShare.toFixed(2)}
             </strong>
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end', marginTop: 2 }}>
               {delCharge > 0 && (
-                <Tag color="cyan" style={{ fontSize: '10.5px', padding: '0 5px', margin: 0, fontWeight: 600 }}>
+                <Tag color="cyan" style={{ fontSize: '10px', padding: '0 4px', margin: 0, fontWeight: 600 }}>
                   Del: ${delCharge.toFixed(2)}
                 </Tag>
               )}
               {fastDelCharge > 0 && (
-                <Tag color="purple" style={{ fontSize: '10.5px', padding: '0 5px', margin: 0, fontWeight: 600 }}>
+                <Tag color="purple" style={{ fontSize: '10px', padding: '0 4px', margin: 0, fontWeight: 600 }}>
                   ⚡ Fast: ${fastDelCharge.toFixed(2)}
                 </Tag>
               )}
               {tipAmt > 0 && (
-                <Tag color="gold" style={{ fontSize: '10.5px', padding: '0 5px', margin: 0, fontWeight: 600 }}>
+                <Tag color="gold" style={{ fontSize: '10px', padding: '0 4px', margin: 0, fontWeight: 600 }}>
                   🎁 Tip: ${tipAmt.toFixed(2)} {tipPct > 0 ? `(${tipPct}%)` : ''}
                 </Tag>
               )}
@@ -989,16 +1157,15 @@ const RiderDashboard = () => {
       title: 'Status',
       dataIndex: 'order_status',
       key: 'order_status',
-      width: 140,
       render: (statusVal) => {
         const s = getRiderOrderStatus(statusVal);
-        return <Tag color={s.color} style={{ borderRadius: '12px', padding: '2px 10px', fontWeight: 600 }}>{s.text}</Tag>;
+        return <Tag color={s.color} style={{ borderRadius: '12px', padding: '2px 8px', fontWeight: 600, margin: 0 }}>{s.text}</Tag>;
       },
     },
     {
       title: 'Order Date',
       key: 'order_date',
-      width: 160,
+      responsive: ['lg'],
       sorter: (a, b) => {
         const dateA = a.order_date || a.created_at;
         const dateB = b.order_date || b.created_at;
@@ -1008,7 +1175,7 @@ const RiderDashboard = () => {
         const dateVal = record.order_date || record.created_at;
         return dateVal ? (
           <div>
-            <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '12.5px' }}>
+            <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '12px' }}>
               {dayjs(dateVal).format('DD MMM YYYY')}
             </div>
             <div style={{ fontSize: '11px', color: '#64748b' }}>
@@ -1021,15 +1188,18 @@ const RiderDashboard = () => {
     {
       title: 'Action',
       key: 'action',
-      width: 80,
       align: 'center',
+      responsive: ['md'],
       render: (_, record) => (
         <Button
           type="primary"
           size="small"
           icon={<EyeOutlined />}
           style={{ borderRadius: '6px', background: '#088b46', border: 'none' }}
-          onClick={() => setSelectedRiderOrder(record)}
+          onClick={(e) => {
+            e.stopPropagation();
+            setSelectedRiderOrder(record);
+          }}
         >
           View
         </Button>
@@ -1268,79 +1438,64 @@ const RiderDashboard = () => {
             </Card>
 
             {/* Financial Stat Cards Grid */}
-            <Row gutter={[16, 16]} className="mb-4">
-              <Col xs={24} sm={12} md={8} lg={4}>
-                <Card bodyStyle={{ padding: 16 }} style={{ borderRadius: 8, height: '100%', borderLeft: `4px solid ${THEME.primary}` }}>
-                  <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Net Rider Earnings</div>
-                  <div style={{ fontSize: 20, fontWeight: 700, color: '#088b46', marginTop: 4 }}>
-                    ${(riderAnalyticsMetrics?.totalDeliveredRiderShare || 0).toFixed(2)}
-                  </div>
-                  <div style={{ fontSize: 11, color: '#16a34a', marginTop: 4 }}>
-                    {riderAnalyticsMetrics?.deliveredCount || 0} Delivered Orders
-                  </div>
-                </Card>
-              </Col>
+            <div
+              className="mb-4"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+                gap: 16,
+              }}
+            >
+              <Card bodyStyle={{ padding: 16 }} style={{ borderRadius: 8, height: '100%', borderLeft: `4px solid ${THEME.primary}` }}>
+                <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Net Rider Earnings</div>
+                <div style={{ fontSize: 20, fontWeight: 700, color: '#088b46', marginTop: 4 }}>
+                  ${(riderAnalyticsMetrics?.totalDeliveredRiderShare || 0).toFixed(2)}
+                </div>
+                <div style={{ fontSize: 11, color: '#16a34a', marginTop: 4 }}>
+                  {riderAnalyticsMetrics?.deliveredCount || 0} Delivered Orders
+                </div>
+              </Card>
 
-              <Col xs={24} sm={12} md={8} lg={4}>
-                <Card bodyStyle={{ padding: 16 }} style={{ borderRadius: 8, height: '100%', borderLeft: '4px solid #faad14' }}>
-                  <div style={{ fontSize: 12, color: '#d97706', fontWeight: 600 }}>Pending Rider Payout</div>
-                  <div style={{ fontSize: 20, fontWeight: 700, color: '#d97706', marginTop: 4 }}>
-                    ${(riderAnalyticsMetrics?.pendingRiderShare || 0).toFixed(2)}
-                  </div>
-                  <div style={{ fontSize: 11, color: '#d97706', marginTop: 4 }}>
-                    {riderAnalyticsMetrics?.pendingCount || 0} Pending Orders
-                  </div>
-                </Card>
-              </Col>
+              <Card bodyStyle={{ padding: 16 }} style={{ borderRadius: 8, height: '100%', borderLeft: '4px solid #faad14' }}>
+                <div style={{ fontSize: 12, color: '#d97706', fontWeight: 600 }}>Pending Rider Payout</div>
+                <div style={{ fontSize: 20, fontWeight: 700, color: '#d97706', marginTop: 4 }}>
+                  ${(riderAnalyticsMetrics?.pendingRiderShare || 0).toFixed(2)}
+                </div>
+                <div style={{ fontSize: 11, color: '#d97706', marginTop: 4 }}>
+                  {riderAnalyticsMetrics?.pendingCount || 0} Pending Orders
+                </div>
+              </Card>
 
-              <Col xs={24} sm={12} md={8} lg={4}>
-                <Card bodyStyle={{ padding: 16 }} style={{ borderRadius: 8, height: '100%', borderLeft: '4px solid #0284c7' }}>
-                  <div style={{ fontSize: 12, color: '#0284c7', fontWeight: 600 }}>Gross Order Value</div>
-                  <div style={{ fontSize: 20, fontWeight: 700, color: '#0284c7', marginTop: 4 }}>
-                    ${(riderAnalyticsMetrics?.grossTotalOrderPrice || 0).toFixed(2)}
-                  </div>
-                  <div style={{ fontSize: 11, color: '#0284c7', marginTop: 4 }}>
-                    {riderAnalyticsMetrics?.totalOrdersCount || 0} Total Orders
-                  </div>
-                </Card>
-              </Col>
+              <Card bodyStyle={{ padding: 16 }} style={{ borderRadius: 8, height: '100%', borderLeft: '4px solid #7c3aed' }}>
+                <div style={{ fontSize: 12, color: '#7c3aed', fontWeight: 600 }}>Avg Earnings / Order</div>
+                <div style={{ fontSize: 20, fontWeight: 700, color: '#7c3aed', marginTop: 4 }}>
+                  ${(riderAnalyticsMetrics?.avgEarningsPerOrder || 0).toFixed(2)}
+                </div>
+                <div style={{ fontSize: 11, color: '#7c3aed', marginTop: 4 }}>
+                  Per Delivered Order
+                </div>
+              </Card>
 
-              <Col xs={24} sm={12} md={8} lg={4}>
-                <Card bodyStyle={{ padding: 16 }} style={{ borderRadius: 8, height: '100%', borderLeft: '4px solid #7c3aed' }}>
-                  <div style={{ fontSize: 12, color: '#7c3aed', fontWeight: 600 }}>Avg Earnings / Order</div>
-                  <div style={{ fontSize: 20, fontWeight: 700, color: '#7c3aed', marginTop: 4 }}>
-                    ${(riderAnalyticsMetrics?.avgEarningsPerOrder || 0).toFixed(2)}
-                  </div>
-                  <div style={{ fontSize: 11, color: '#7c3aed', marginTop: 4 }}>
-                    Per Delivered Order
-                  </div>
-                </Card>
-              </Col>
+              <Card bodyStyle={{ padding: 16 }} style={{ borderRadius: 8, height: '100%', borderLeft: '4px solid #52c41a' }}>
+                <div style={{ fontSize: 12, color: '#16a34a', fontWeight: 600 }}>Completed Deliveries</div>
+                <div style={{ fontSize: 20, fontWeight: 700, color: '#16a34a', marginTop: 4 }}>
+                  {riderAnalyticsMetrics?.deliveredCount || 0}
+                </div>
+                <div style={{ fontSize: 11, color: '#16a34a', marginTop: 4 }}>
+                  Successfully Delivered
+                </div>
+              </Card>
 
-              <Col xs={24} sm={12} md={8} lg={4}>
-                <Card bodyStyle={{ padding: 16 }} style={{ borderRadius: 8, height: '100%', borderLeft: '4px solid #52c41a' }}>
-                  <div style={{ fontSize: 12, color: '#16a34a', fontWeight: 600 }}>Completed Deliveries</div>
-                  <div style={{ fontSize: 20, fontWeight: 700, color: '#16a34a', marginTop: 4 }}>
-                    {riderAnalyticsMetrics?.deliveredCount || 0}
-                  </div>
-                  <div style={{ fontSize: 11, color: '#16a34a', marginTop: 4 }}>
-                    Successfully Delivered
-                  </div>
-                </Card>
-              </Col>
-
-              <Col xs={24} sm={12} md={8} lg={4}>
-                <Card bodyStyle={{ padding: 16 }} style={{ borderRadius: 8, height: '100%', borderLeft: '4px solid #f5222d' }}>
-                  <div style={{ fontSize: 12, color: '#dc2626', fontWeight: 600 }}>Rejected Orders</div>
-                  <div style={{ fontSize: 20, fontWeight: 700, color: '#dc2626', marginTop: 4 }}>
-                    {riderAnalyticsMetrics?.rejectedCount || 0}
-                  </div>
-                  <div style={{ fontSize: 11, color: '#dc2626', marginTop: 4 }}>
-                    Cancelled Deliveries
-                  </div>
-                </Card>
-              </Col>
-            </Row>
+              <Card bodyStyle={{ padding: 16 }} style={{ borderRadius: 8, height: '100%', borderLeft: '4px solid #f5222d' }}>
+                <div style={{ fontSize: 12, color: '#dc2626', fontWeight: 600 }}>Rejected Orders</div>
+                <div style={{ fontSize: 20, fontWeight: 700, color: '#dc2626', marginTop: 4 }}>
+                  {riderAnalyticsMetrics?.rejectedCount || 0}
+                </div>
+                <div style={{ fontSize: 11, color: '#dc2626', marginTop: 4 }}>
+                  Cancelled Deliveries
+                </div>
+              </Card>
+            </div>
 
             {/* Analytics Charts */}
             <Row gutter={[16, 16]} className="mb-4">
@@ -1384,18 +1539,23 @@ const RiderDashboard = () => {
               </Col>
             </Row>
 
-            {/* Unified Orders Table */}
+            {/* Unified Orders Table (Zero horizontal scroll; click '+' for extra columns) */}
             <Card title="Delivery History, Earnings & Order Breakdown" style={{ borderRadius: 8, marginBottom: 16 }}>
               <Table
                 columns={riderOrderColumns}
                 dataSource={riderAnalyticsMetrics?.tableOrders || []}
                 rowKey={(record) => record.id || record.order_uid}
+                expandable={{
+                  expandedRowRender: renderExpandedRiderOrderRow,
+                  rowExpandable: () => true,
+                  columnWidth: 44,
+                  expandIcon: renderPlusExpandIcon,
+                }}
                 pagination={{
                   pageSize: 10,
                   showSizeChanger: true,
                   showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} orders`,
                 }}
-                scroll={{ x: 'max-content' }}
               />
             </Card>
           </TabPane>
@@ -1683,14 +1843,19 @@ const RiderDashboard = () => {
               </div>
             </Card>
 
-            {/* Transactions Ledger Table */}
+            {/* Transactions Ledger Table (Zero horizontal scroll; click '+' for extra columns) */}
             <Card bodyStyle={{ padding: 0 }} style={{ borderRadius: 8, overflow: 'hidden' }}>
               <Table
                 columns={walletTableColumns}
                 dataSource={filteredWalletTransactions}
                 rowKey="key"
                 loading={walletLoading}
-                scroll={{ x: 800 }}
+                expandable={{
+                  expandedRowRender: renderExpandedWalletRow,
+                  rowExpandable: () => true,
+                  columnWidth: 44,
+                  expandIcon: renderPlusExpandIcon,
+                }}
                 pagination={{
                   pageSize: 15,
                   showSizeChanger: true,
