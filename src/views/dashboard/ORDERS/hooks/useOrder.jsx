@@ -90,6 +90,49 @@ export const extractOrderRating = (ratingData, fallbackComment = null) => {
   };
 };
 
+/**
+ * Format scheduled_time without unintended UTC -> local timezone shifts when the backend/DB
+ * stores wall-clock scheduled times (e.g. "2026-12-24T16:59:00").
+ */
+export const formatScheduledDateTime = (order, dateStyle = 'short') => {
+  if (!order) return '';
+  const raw = typeof order === 'string' ? order : order.scheduled_time;
+  const rawDate = typeof order === 'object' ? order.scheduled_order_date : null;
+  const rawTime = typeof order === 'object' ? order.scheduled_time_date : null;
+
+  // 1. Naive ISO/MySQL datetime without timezone designator (e.g. "2026-12-24T16:59:00")
+  if (raw && typeof raw === 'string') {
+    const trimmed = raw.trim();
+    const wallMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/);
+    if (wallMatch) {
+      const [, y, m, d, hh, mm, ss] = wallMatch;
+      const localDate = new Date(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), Number(ss || 0));
+      if (!Number.isNaN(localDate.getTime())) {
+        return localDate.toLocaleString([], { dateStyle, timeStyle: 'short' });
+      }
+    }
+  }
+
+  // 2. Fallback: reconstruct wall-clock time from OED DATE + TIME columns if raw had a UTC suffix
+  if (rawTime && typeof rawTime === 'string') {
+    const timeMatch = rawTime.trim().match(/^(\d{2}):(\d{2})(?::(\d{2}))?/);
+    const dateSource =
+      (rawDate && String(rawDate).match(/^\d{4}-\d{2}-\d{2}/)?.[0]) ||
+      (raw && String(raw).match(/^\d{4}-\d{2}-\d{2}/)?.[0]);
+    if (timeMatch && dateSource) {
+      const [y, m, d] = dateSource.split('-').map(Number);
+      const localDate = new Date(y, m - 1, d, Number(timeMatch[1]), Number(timeMatch[2]), Number(timeMatch[3] || 0));
+      if (!Number.isNaN(localDate.getTime())) {
+        return localDate.toLocaleString([], { dateStyle, timeStyle: 'short' });
+      }
+    }
+  }
+
+  if (!raw) return '';
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? String(raw) : parsed.toLocaleString([], { dateStyle, timeStyle: 'short' });
+};
+
 export const getOrderStatus = (status) => {
   const num = status === null || status === undefined ? 0 : Number(status);
   switch (num) {

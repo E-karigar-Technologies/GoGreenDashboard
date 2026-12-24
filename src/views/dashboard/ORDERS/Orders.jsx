@@ -18,7 +18,7 @@ import {
   ExclamationCircleOutlined,
   StarFilled,
 } from '@ant-design/icons';
-import useOrder, { getOrderStatus, parseOrderTime, parseOrderIdNum, calculateOrderFinancials, isOrderPaid, extractOrderRating } from './hooks/useOrder';
+import useOrder, { getOrderStatus, parseOrderTime, parseOrderIdNum, calculateOrderFinancials, isOrderPaid, extractOrderRating, formatScheduledDateTime } from './hooks/useOrder';
 import useOrderFilterOptions from './hooks/useOrderFilterOptions';
 import SingleOrder from './SingleOrder';
 import OrderFilters from './OrderFilters';
@@ -620,7 +620,7 @@ const Orders = () => {
                     style={{ margin: 0, fontSize: '10px', fontWeight: 600, borderRadius: 4 }}
                   >
                     {isDispatched ? 'Scheduled • Sent' : 'Scheduled'}:{' '}
-                    {new Date(record.scheduled_time).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
+                    {formatScheduledDateTime(record, 'short')}
                   </Tag>
                 </Tooltip>
               </div>

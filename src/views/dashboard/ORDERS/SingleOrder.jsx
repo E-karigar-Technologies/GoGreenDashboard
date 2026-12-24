@@ -21,7 +21,7 @@ import {
   Compass,
   AlertCircle
 } from 'lucide-react';
-import { getOrderStatus, calculateOrderFinancials, isOrderPaid, extractOrderRating } from './hooks/useOrder';
+import { getOrderStatus, calculateOrderFinancials, isOrderPaid, extractOrderRating, formatScheduledDateTime } from './hooks/useOrder';
 import { OrderRatingCard } from './OrderRatingDisplay';
 import styles from './orders.module.scss';
 
@@ -656,7 +656,7 @@ const SingleOrder = ({ order, onBack }) => {
                       <span style={labelFixedStyle}>Scheduled For:</span>
                       <span style={valueFlexStyle}>
                         <Tag color={Number(order.vendor_dispatched) === 1 ? 'blue' : 'geekblue'} style={{ fontWeight: 700, margin: 0 }}>
-                          {new Date(order.scheduled_time).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                          {formatScheduledDateTime(order, 'medium')}
                           {Number(order.vendor_dispatched) === 1 ? ' • Sent to Vendor' : ' • Awaiting Time'}
                         </Tag>
                       </span>
