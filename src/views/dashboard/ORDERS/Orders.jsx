@@ -596,12 +596,35 @@ const Orders = () => {
         const undeliveredReason = record?.undelivered_reason || record?.reject_reason || (isUndelivered ? 'Customer did not receive order' : null);
         const vendorRating = extractOrderRating(record?.vendor_rating, record?.vendor_comment);
         const riderRating = extractOrderRating(record?.rider_rating, record?.rider_comment);
+        const isScheduled = Number(record?.is_scheduled) === 1;
+        const isDispatched = Number(record?.vendor_dispatched) === 1;
 
         return (
           <div style={{ minWidth: 135 }}>
             <Tag color={s.color} style={{ borderRadius: '12px', padding: '2px 8px', fontWeight: 700, fontSize: '11px', margin: 0 }}>
               {s.text}
             </Tag>
+
+            {isScheduled && record?.scheduled_time && (
+              <div style={{ marginTop: 4 }}>
+                <Tooltip
+                  title={
+                    isDispatched
+                      ? 'Scheduled order reached its time and has been sent to vendor'
+                      : 'Scheduled order is held until its scheduled time before sending to vendor'
+                  }
+                >
+                  <Tag
+                    icon={<ClockCircleOutlined />}
+                    color={isDispatched ? 'blue' : 'geekblue'}
+                    style={{ margin: 0, fontSize: '10px', fontWeight: 600, borderRadius: 4 }}
+                  >
+                    {isDispatched ? 'Scheduled • Sent' : 'Scheduled'}:{' '}
+                    {new Date(record.scheduled_time).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
+                  </Tag>
+                </Tooltip>
+              </div>
+            )}
 
             {/* Status 7: Customer Did Not Receive Order Details */}
             {isUndelivered && (

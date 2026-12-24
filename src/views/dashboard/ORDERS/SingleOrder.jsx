@@ -651,6 +651,18 @@ const SingleOrder = ({ order, onBack }) => {
                     </div>
                   )}
 
+                  {Number(order.is_scheduled) === 1 && order.scheduled_time && (
+                    <div style={fieldRowStyle}>
+                      <span style={labelFixedStyle}>Scheduled For:</span>
+                      <span style={valueFlexStyle}>
+                        <Tag color={Number(order.vendor_dispatched) === 1 ? 'blue' : 'geekblue'} style={{ fontWeight: 700, margin: 0 }}>
+                          {new Date(order.scheduled_time).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                          {Number(order.vendor_dispatched) === 1 ? ' • Sent to Vendor' : ' • Awaiting Time'}
+                        </Tag>
+                      </span>
+                    </div>
+                  )}
+
                   {extractOrderRating(order.vendor_rating, order.vendor_comment) && (
                     <div style={{ ...fieldRowStyle, marginTop: 10 }}>
                       <span style={labelFixedStyle}>Customer Rating:</span>
