@@ -21,7 +21,8 @@ import {
   Compass,
   AlertCircle
 } from 'lucide-react';
-import { getOrderStatus, calculateOrderFinancials, isOrderPaid } from './hooks/useOrder';
+import { getOrderStatus, calculateOrderFinancials, isOrderPaid, extractOrderRating } from './hooks/useOrder';
+import { OrderRatingCard } from './OrderRatingDisplay';
 import styles from './orders.module.scss';
 
 const labelFixedStyle = { width: 140, fontWeight: 600, color: '#64748b', fontSize: '13.5px' };
@@ -649,6 +650,18 @@ const SingleOrder = ({ order, onBack }) => {
                       </span>
                     </div>
                   )}
+
+                  {extractOrderRating(order.vendor_rating, order.vendor_comment) && (
+                    <div style={{ ...fieldRowStyle, marginTop: 10 }}>
+                      <span style={labelFixedStyle}>Customer Rating:</span>
+                      <div style={{ flex: 1 }}>
+                        <OrderRatingCard
+                          ratingData={extractOrderRating(order.vendor_rating, order.vendor_comment)}
+                          label=""
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             </Card>
@@ -697,6 +710,18 @@ const SingleOrder = ({ order, onBack }) => {
                           <Phone size={13} style={{ marginRight: 4, color: '#9333ea' }} />
                           {[order.rider.prefix, order.rider.phonenumber || order.rider.phone].filter(Boolean).join(' ')}
                         </span>
+                      </div>
+                    )}
+
+                    {extractOrderRating(order.rider_rating, order.rider_comment) && (
+                      <div style={{ ...fieldRowStyle, marginTop: 10 }}>
+                        <span style={labelFixedStyle}>Customer Rating:</span>
+                        <div style={{ flex: 1 }}>
+                          <OrderRatingCard
+                            ratingData={extractOrderRating(order.rider_rating, order.rider_comment)}
+                            label=""
+                          />
+                        </div>
                       </div>
                     )}
 

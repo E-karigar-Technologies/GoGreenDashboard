@@ -70,6 +70,26 @@ export const isOrderPaid = (order) => {
   return method !== '' && !COD_PAYMENT_METHODS.has(method);
 };
 
+/**
+ * Normalize vendor/rider order rating payloads ({ rating, comment, created_at } or numeric score).
+ */
+export const extractOrderRating = (ratingData, fallbackComment = null) => {
+  if (ratingData === null || ratingData === undefined) return null;
+
+  const rawValue = typeof ratingData === 'object' ? ratingData.rating : ratingData;
+  const numericRating = Number(rawValue);
+  if (!Number.isFinite(numericRating) || numericRating <= 0) return null;
+
+  const rawComment = typeof ratingData === 'object' ? (ratingData.comment ?? fallbackComment) : fallbackComment;
+  const comment = rawComment && String(rawComment).trim() !== '' ? String(rawComment).trim() : null;
+
+  return {
+    rating: numericRating,
+    comment,
+    created_at: typeof ratingData === 'object' ? (ratingData.created_at || null) : null
+  };
+};
+
 export const getOrderStatus = (status) => {
   const num = status === null || status === undefined ? 0 : Number(status);
   switch (num) {

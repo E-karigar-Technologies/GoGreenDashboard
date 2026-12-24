@@ -16,11 +16,13 @@ import {
   DownOutlined,
   CloseCircleOutlined,
   ExclamationCircleOutlined,
+  StarFilled,
 } from '@ant-design/icons';
-import useOrder, { getOrderStatus, parseOrderTime, parseOrderIdNum, calculateOrderFinancials, isOrderPaid } from './hooks/useOrder';
+import useOrder, { getOrderStatus, parseOrderTime, parseOrderIdNum, calculateOrderFinancials, isOrderPaid, extractOrderRating } from './hooks/useOrder';
 import useOrderFilterOptions from './hooks/useOrderFilterOptions';
 import SingleOrder from './SingleOrder';
 import OrderFilters from './OrderFilters';
+import { OrderRatingCard, OrderRatingPills } from './OrderRatingDisplay';
 import useDebounce from '../../../hooks/useDebounce';
 import styles from './orders.module.scss';
 
@@ -88,6 +90,9 @@ const Orders = () => {
     const extraAddrInfo = [floor, landmark].filter(Boolean).join(', ');
     const v = record.vendor || {};
     const r = record.rider;
+    const hasRider = Boolean(r && (r.rider_id || r.firstname || r.lastname || r.custom_id));
+    const vendorRating = extractOrderRating(record.vendor_rating, record.vendor_comment);
+    const riderRating = extractOrderRating(record.rider_rating, record.rider_comment);
     const products = record.products || [];
     const pm = record.payment_method || 'COD';
     const isPaid = isOrderPaid(record);
@@ -336,6 +341,7 @@ const Orders = () => {
                     )}
                   </div>
                 </div>
+                {vendorRating && <OrderRatingCard ratingData={vendorRating} label="Customer Rating" compact />}
               </div>
             </div>
           </Col>
@@ -347,7 +353,7 @@ const Orders = () => {
                 <CarOutlined style={{ color: '#9333ea' }} /> Assigned Rider
               </div>
               <div className={styles.expandedSectionContent}>
-                {r ? (
+                {hasRider ? (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <Avatar size={36} icon={<CarOutlined />} style={{ backgroundColor: '#f3e8ff', color: '#9333ea' }} />
                     <div>
@@ -361,6 +367,7 @@ const Orders = () => {
                 ) : (
                   <Tag color="default" style={{ padding: '4px 8px', fontSize: '12px' }}>No Rider Assigned</Tag>
                 )}
+                {riderRating && <OrderRatingCard ratingData={riderRating} label="Customer Rating" compact />}
               </div>
             </div>
           </Col>
@@ -521,6 +528,7 @@ const Orders = () => {
       responsive: ['xxl'],
       render: (_, record) => {
         const v = record.vendor || {};
+        const vendorRating = extractOrderRating(record.vendor_rating, record.vendor_comment);
         return (
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 120 }}>
             {v.store_image ? (
@@ -532,8 +540,16 @@ const Orders = () => {
             ) : (
               <Avatar size={24} icon={<ShopOutlined />} style={{ backgroundColor: '#fef3c7', color: '#d97706' }} />
             )}
-            <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '12px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {v.store_name || '-'}
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '12px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {v.store_name || '-'}
+              </div>
+              {vendorRating && (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: '10.5px', fontWeight: 700, color: '#b45309' }}>
+                  <StarFilled style={{ fontSize: 10, color: '#f59e0b' }} />
+                  <span>{vendorRating.rating}/5</span>
+                </div>
+              )}
             </div>
           </div>
         );
@@ -578,6 +594,8 @@ const Orders = () => {
 
         const rejectReason = record?.reject_reason || (isRejected ? 'Reason not specified' : null);
         const undeliveredReason = record?.undelivered_reason || record?.reject_reason || (isUndelivered ? 'Customer did not receive order' : null);
+        const vendorRating = extractOrderRating(record?.vendor_rating, record?.vendor_comment);
+        const riderRating = extractOrderRating(record?.rider_rating, record?.rider_comment);
 
         return (
           <div style={{ minWidth: 135 }}>
@@ -729,6 +747,8 @@ const Orders = () => {
                 )}
               </div>
             )}
+
+            <OrderRatingPills vendorRating={vendorRating} riderRating={riderRating} />
           </div>
         );
       },
